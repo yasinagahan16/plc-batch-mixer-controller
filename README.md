@@ -1,8 +1,6 @@
 # SCL Batch Mixer Controller
 
-Siemens TIA Portal ve PLCSIM için hazırlanmış, SCL tabanlı bir partili karıştırıcı kontrol projesi. Uygulama; iki kademeli dolum, karıştırma/ısıtma, boşaltma ve kilitlemeli arıza davranışını kapsar. PLCSIM doğrulamasında `FB_Sim_Process`, seviye ve sıcaklık proses değerlerini aktüatör komutlarına bağlı rampalarla üretir.
-
-> **Güvenlik notu:** Bu proje eğitim ve portföy amaçlıdır. Standart PLC mantığı, simülasyon veya bu dokümantasyon güvenlik PLC'si, bağımsız emniyet devreleri, proses tehlike analizi ya da makine emniyeti doğrulamasının yerine geçmez. Gerçek makineye bağlamadan önce yetkin mühendislik incelemesi ve uygun emniyet doğrulaması gerekir.
+Siemens TIA Portal ve PLCSIM için hazırlanmış, SCL tabanlı bir partili karıştırıcı kontrol projesi. Uygulama; iki kademeli dolum, karıştırma/ısıtma, boşaltma ve kilitlemeli arıza davranışını kapsar. PLCSIM testleri için `FB_Sim_Process`, seviye ve sıcaklık proses değerlerini aktüatör komutlarına bağlı rampalarla üretir.
 
 ## Proje hedefi
 
@@ -46,15 +44,11 @@ plc-batch-mixer-controller/
 | `FB_Batch_StateMachine` (`FB2`) | `#step` ve `CASE` yapısıyla çevrimi yönetir; normal adımlar ve `FAULT` durumunu yürütür. |
 | `FB_Sim_Process` (`FB3`) | Simülasyon etkin olduğunda `Tank_Level` ve `Tank_Temp` değerlerini vana, boşaltma ve ısıtıcı komutlarına bağlı rampa modeliyle günceller. |
 
-OB1'deki gerçek çağrı sırası ve DB bağlantıları TIA Portal'da kontrol edilmiştir; `Enable_Sim` girişi `FALSE`'a bağlıdır. Simülasyon bloğunun ürettiği değerleri denemek için yalnızca PLCSIM testinde bu bağlantıyı bilinçli olarak etkinleştirin. Alarm/arıza kilidinin simüle edilmiş çıkışları da kapattığını doğrulayın.
+OB1, TIA projesinde LAD olarak bulunur; SCL dışa aktarımında yer almaz. OB1'de `Enable_Sim`, `FALSE`'a bağlıdır. Simülasyon rampalarını denemek için bu girişi yalnızca PLCSIM testinde bilinçli olarak etkinleştirin.
 
 ### Depo içeriği ve kaynak doğruluğu
 
-`plc_project/plc_project.ap16`, TIA Portal V16 yerel proje dosyasıdır. [`plc_src/BatchMixer_Blocks.scl`](plc_src/BatchMixer_Blocks.scl) içindeki üç FB ve [`plc_src/BatchMixer_Blocks2.db`](plc_src/BatchMixer_Blocks2.db) içindeki DB tanımları TIA projesinden dışa aktarılmıştır. OB1 LAD olarak yerel TIA projesinde bulunur; SCL dışa aktarımında yoktur. `TIAProjectTexts.xlsx` ise kullanıcı/sistem metinlerini ve açıklamaları taşır, LAD ağlarını veya çağrı sırasını içermez; bu nedenle kaynak dosyası olarak depoya eklenmemiştir. `plc_src/scl_templates/` içindeki örnekler gerçek blokların birebir karşılığı değildir. Yerel TIA projesini paylaşırken sürüm uyumluluğunu ve dosya boyutunu değerlendirin; büyük arşivler için Git LFS veya GitHub Release kullanmayı düşünün.
-
-### Kaynak dosyalarının bağımlılıkları
-
-`BatchMixer_Blocks.scl` dosyası üç FB tanımını; `BatchMixer_Blocks2.db` ise `DB_IO_Map`, `DB_Batch_Config`, `DB_Alarms` ve üç FB instance DB'sinin tanımlarını içerir. OB1 LAD mantığı `.ap16` içindeki yerel TIA projesindedir. Kaynak incelemesini kolaylaştırmak için OB1 çağrı sırasını ve ilgili LAD ağlarını README'de açıklayın veya hassas bilgi içermeyen ekran görüntüleri ekleyin.
+Native TIA Portal V16 projesi `plc_project/` altındadır. [`plc_src/BatchMixer_Blocks.scl`](plc_src/BatchMixer_Blocks.scl) üç FB'yi, [`plc_src/BatchMixer_Blocks2.db`](plc_src/BatchMixer_Blocks2.db) ise global ve instance DB tanımlarını içerir. OB1 LAD olarak native projede bulunur; SCL dışa aktarımında yoktur. `plc_src/scl_templates/` içindeki örnekler gerçek blokların birebir karşılığı değildir.
 
 DB dışa aktarımında bütün bloklar `NON_RETAIN` olarak işaretlenmiştir. Özellikle alarm latch'lerinin PLC yeniden başlatıldığında korunmasının gerekip gerekmediğini proje gereksinimine göre doğrulayın; bu davranış mevcut DB kaynağında kalıcı değildir.
 
@@ -100,7 +94,7 @@ Simülasyon bloğu gerçek bir PLCSIM/PLC donanım modeli değildir; proses değ
 1. TIA Portal V16'da S7-1200 CPU 1214C DC/DC/DC hedefini ve PLCSIM bağlantısını seçin. Projeyi derleyin; uyarı ve hataları indirmeden önce inceleyin.
 2. Tüm ilgili blokların instance DB'lerini oluşturun. OB1 çağrılarını ve `DB_IO_Map`, `DB_Batch_Config`, `DB_Alarms` bağlantılarını kontrol edin.
 3. PLCSIM'e indirin ve Watch Table'da gerekli tag'leri izleyin. Değer yazarken ilgili satırın sol onay kutusunu işaretleyin ve **Modify** komutunu uygulayın.
-4. Başlangıç için `E_Stop`'u sağlıklı/pasif durumda, `Reset_Btn` ve `Stop_Btn`'u `FALSE`, `Tank_Level`'ı `0.0` yapın; geçerli hedefleri girin. `Enable_Sim` açıksa simülasyon bloğunun da başlangıç değerlerini ezmediğini kontrol edin.
+4. Başlangıç için `E_Stop`'u sağlıklı/pasif durumda, `Reset_Btn` ve `Stop_Btn`'u `FALSE`, `Tank_Level`'ı `0.0` yapın; geçerli hedefleri girin. Simülasyon etkinse `Tank_Level` ve `Tank_Temp` değerlerinin blok tarafından güncelleneceğini göz önünde bulundurun.
 5. `Start_Btn`'a kısa bir darbe uygulayın (`TRUE`, ardından `FALSE`). `#step` ve çıkışları her adımda izleyin.
 6. Aşağıdaki normal ve hata senaryolarını tekrarlayın. Her testten sonra fault reset uygulamadan önce arıza koşulunun gerçekten kalktığını ve butonların bırakıldığını doğrulayın.
 
@@ -112,12 +106,10 @@ Simülasyon bloğu gerçek bir PLCSIM/PLC donanım modeli değildir; proses değ
 | Başlangıç seviyesinin yüksek olması | `Tank_Level`'ı `Target_Level_A` değerinin üstüne ayarlayıp başlatın. | `10` adımı aynı çevrimde tamamlanıp `20`'ye geçebilir. `10` adımını ayrıca gözlemek için önce seviyeyi `0.0` yapın. |
 | E-Stop | Çalışma sırasında `E_Stop`'u aktif edin. | `step = 90`, proses çıkışları pasif, `Fault_Active` kilitli. E-Stop düzelse de reset olmadan otomatik devam etmez. |
 | Yüksek sıcaklık | `30` adımında `Tank_Temp` değerini üst eşik üzerine çıkarın. | Arıza kodu/alarmlar güncellenir, `FAULT` ve çıkış kilidi gerçekleşir. |
-| Yüksek seviye / sensör / sürücü | İlgili arıza girişini veya simüle edilen değeri hata eşiğine taşıyın. | İlgili alarm kaydedilir; reset öncesi arıza koşulu giderilmelidir. |
+| Yüksek seviye | `Tank_Level` değerini `Max_Level_Limit` üzerine çıkarın. | Arıza kodu `30` olur ve reset öncesi seviye limitin histerezisli reset eşiğinin altına inmelidir. |
 | Reset koşulları | Arıza aktifken reset deneyin; sonra arızayı giderip yeniden resetleyin. | Aktif arıza varken reset reddedilir. Güvenli koşullarda kabul edilerek `step = 0` olur; çevrim yeniden başlamaz. |
 | Boşaltma / Stop | `step = 40` iken `Tank_Level <= 2.0` yapın veya `Stop_Btn` etkinleştirin. Ardından Start'ı `FALSE` yapmadan IDLE davranışını gözleyin. | `step = 0`; Start hâlâ `TRUE` ise sonraki çevrimde yeniden başlama riski vardır. Buton darbesini bırakın. |
 | Simülasyonu devreden çıkarma | `Enable_Sim := FALSE` yapıp proses tag'lerini izleyin. | FB artık simülasyon değerlerini yazmamalı; bu koşulu gerçek girişlerle entegrasyondan önce doğrulayın. |
-
-Hata testlerini PLCSIM'de ve gözetimli, fiziksel aktüatörlerden ayrılmış test ortamında yürütün. `E_Stop` yazılım etiketiyle emniyet fonksiyonunun doğrulandığını varsaymayın.
 
 ## Python proses modeli
 
@@ -131,15 +123,4 @@ python sim\plant_dynamics_sim.py --scenario sensor-fault
 ```
 
 Bu betik `FB_Sim_Process` ile aynı model/parametre setine sahip olmak zorunda değildir; PLC davranışının birebir kanıtı veya emniyet doğrulaması olarak kullanılmamalıdır.
-
-## GitHub portföyü için kontrol listesi
-
-- [ ] `Main [OB1]` LAD çağrı sırasını TIA'da doğrula; README'de açıkla veya temizlenmiş ağ ekran görüntülerini ekle.
-- [ ] Yeni alarm kodları uygulanırsa `Fault_Code` tablosunu SCL ile senkronize et.
-- [ ] Derleme hedefini, firmware'i ve PLCSIM test tarihini/doğrulama kapsamını sonuçlarıyla birlikte kaydet; henüz doğrulanmamış testi başarılı olarak sunma.
-- [ ] İsteğe bağlı ekran görüntülerini Watch Table ve PLCSIM'den, hassas proje/kişisel verileri göstermeyecek şekilde ekle.
-- [ ] TIA arşivi eklenecekse boyutunu ve gizli proje verilerini kontrol et; büyük ikili dosyalar için Git LFS veya GitHub Release kullan.
-- [ ] Gerçek tesise özgü IP/adresleme, kullanıcı bilgisi, lisans dosyası veya hassas proses reçetesi gibi verileri yayımlama.
-
-Bu klasörde `plc_project.ap16` yerel TIA projesi, `plc_src/` altında üç FB ve DB dışa aktarımları bulunur. `Main [OB1]` dışa aktarımı eklendiğinde çağrı sırası da metin tabanlı olarak incelenebilir.
 
