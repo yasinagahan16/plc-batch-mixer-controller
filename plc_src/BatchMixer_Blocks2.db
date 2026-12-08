@@ -1,0 +1,94 @@
+﻿DATA_BLOCK "DB_Alarms"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      Fault_Active : Bool;
+      Fault_Code : Int;
+      E_Stop_Alarm : Bool;
+      OverTemp_Alarm : Bool;
+      OverLevel_Alarm : Bool;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_Batch_Config"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      Target_Level_A : Real;
+      Target_Level_B : Real;
+      Target_Temp : Real;
+      Max_Temp_Limit : Real;
+      Max_Level_Limit : Real;
+   END_VAR
+
+
+BEGIN
+   Target_Level_A := 40.0;
+   Target_Level_B := 80.0;
+   Target_Temp := 60.0;
+   Max_Temp_Limit := 75.0;
+   Max_Level_Limit := 95.0;
+
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_IO_Map"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      Start_Btn : Bool;   // Başlat butonu
+      Stop_Btn : Bool;   // Durdur butonu
+      E_Stop : Bool;   // Acil Stop (True = Basılı)
+      Reset_Btn : Bool;   // Arıza sıfırlama butonu
+      Valve_A : Bool;   // A sıvısı vanası
+      Valve_B : Bool;   // B sıvısı vanası
+      Agitator : Bool;   // Karıştırıcı motor
+      Heater : Bool;   // Isıtıcı
+      Discharge_Valve : Bool;   // Boşaltma vanası
+      Tank_Level : Real;   // Tank seviyesi (%)
+      Tank_Temp : Real;   // Tank sıcaklığı (°C)
+   END_VAR
+
+
+BEGIN
+   Tank_Temp := 20.0;
+
+END_DATA_BLOCK
+
+DATA_BLOCK "FB_Alarm_Handler_DB"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Alarm_Handler"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "FB_Batch_StateMachine_DB"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Batch_StateMachine"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "FB_Sim_Process_DB"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Sim_Process"
+
+BEGIN
+   Enable_Sim := false;
+
+END_DATA_BLOCK
+

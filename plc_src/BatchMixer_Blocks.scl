@@ -1,0 +1,184 @@
+﻿FUNCTION_BLOCK "FB_Alarm_Handler"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	// Arıza tetikleme, kilitleme (latch) ve güvenli reset mantığı
+	IF "DB_IO_Map".E_Stop THEN
+	    "DB_Alarms".E_Stop_Alarm := TRUE;
+	END_IF;
+	
+	IF "DB_IO_Map".Tank_Temp > "DB_Batch_Config".Max_Temp_Limit THEN
+	    "DB_Alarms".OverTemp_Alarm := TRUE;
+	END_IF;
+	
+	IF "DB_IO_Map".Tank_Level > "DB_Batch_Config".Max_Level_Limit THEN
+	    "DB_Alarms".OverLevel_Alarm := TRUE;
+	END_IF;
+	
+	// Reset butonu basılıysa, ilgili fiziksel/proses koşulu düzelmişse alarmı temizle
+	IF "DB_IO_Map".Reset_Btn THEN
+	    IF NOT "DB_IO_Map".E_Stop THEN
+	        "DB_Alarms".E_Stop_Alarm := FALSE;
+	    END_IF;
+	    
+	    IF "DB_IO_Map".Tank_Temp <= ("DB_Batch_Config".Max_Temp_Limit - 2.0) THEN
+	        "DB_Alarms".OverTemp_Alarm := FALSE;
+	    END_IF;
+	    
+	    IF "DB_IO_Map".Tank_Level <= ("DB_Batch_Config".Max_Level_Limit - 2.0) THEN
+	        "DB_Alarms".OverLevel_Alarm := FALSE;
+	    END_IF;
+	END_IF;
+	
+	// Genel arıza durumu ve arıza kodu üretimi
+	"DB_Alarms".Fault_Active := "DB_Alarms".E_Stop_Alarm OR
+	"DB_Alarms".OverTemp_Alarm OR
+	"DB_Alarms".OverLevel_Alarm;
+	
+	IF "DB_Alarms".E_Stop_Alarm THEN
+	    "DB_Alarms".Fault_Code := 10;
+	ELSIF "DB_Alarms".OverTemp_Alarm THEN
+	    "DB_Alarms".Fault_Code := 20;
+	ELSIF "DB_Alarms".OverLevel_Alarm THEN
+	    "DB_Alarms".Fault_Code := 30;
+	ELSE
+	    "DB_Alarms".Fault_Code := 0;
+	END_IF;
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_Batch_StateMachine"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR 
+      step : Int;
+   END_VAR
+
+
+BEGIN
+	// Adım numaraları:
+	// 0  : IDLE (Bekleme)
+	// 10 : DOSING_A
+	// 20 : DOSING_B
+	// 30 : MIXING_HEATING
+	// 40 : DISCHARGING
+	// 90 : FAULT
+	
+	// Herhangi bir aktif arıza varsa güvenli duruş ve FAULT adımına geçiş
+	IF "DB_Alarms".Fault_Active THEN
+	    #step := 90;
+	END_IF;
+	
+	// Tüm çıkışları önce güvenli (kapalı) duruma çek
+	"DB_IO_Map".Valve_A := FALSE;
+	"DB_IO_Map".Valve_B := FALSE;
+	"DB_IO_Map".Agitator := FALSE;
+	"DB_IO_Map".Heater := FALSE;
+	"DB_IO_Map".Discharge_Valve := FALSE;
+	
+	CASE #step OF
+	    0: // IDLE
+	        IF "DB_IO_Map".Start_Btn AND NOT "DB_IO_Map".Stop_Btn AND NOT "DB_Alarms".Fault_Active THEN
+	            #step := 10;
+	        END_IF;
+	        
+	    10: // DOSING_A
+	        IF "DB_IO_Map".Stop_Btn THEN
+	            #step := 0;
+	        ELSIF "DB_IO_Map".Tank_Level >= "DB_Batch_Config".Target_Level_A THEN
+	            #step := 20;
+	        ELSE
+	            "DB_IO_Map".Valve_A := TRUE;
+	        END_IF;
+	        
+	    20: // DOSING_B
+	        IF "DB_IO_Map".Stop_Btn THEN
+	            #step := 0;
+	        ELSIF "DB_IO_Map".Tank_Level >= "DB_Batch_Config".Target_Level_B THEN
+	            #step := 30;
+	        ELSE
+	            "DB_IO_Map".Valve_B := TRUE;
+	        END_IF;
+	        
+	    30: // MIXING_HEATING
+	        IF "DB_IO_Map".Stop_Btn THEN
+	            #step := 0;
+	        ELSIF "DB_IO_Map".Tank_Temp >= "DB_Batch_Config".Target_Temp THEN
+	            #step := 40;
+	        ELSE
+	            "DB_IO_Map".Agitator := TRUE;
+	            IF "DB_IO_Map".Tank_Temp < "DB_Batch_Config".Target_Temp THEN
+	                "DB_IO_Map".Heater := TRUE;
+	            END_IF;
+	        END_IF;
+	        
+	    40: // DISCHARGING
+	        IF "DB_IO_Map".Stop_Btn THEN
+	            #step := 0;
+	        ELSIF "DB_IO_Map".Tank_Level <= 2.0 THEN
+	            #step := 0;
+	        ELSE
+	            "DB_IO_Map".Discharge_Valve := TRUE;
+	        END_IF;
+	        
+	    90: // FAULT
+	        // Arıza kalktıysa ve Reset basıldıysa güvenli bekleme adımına dön
+	        IF NOT "DB_Alarms".Fault_Active AND "DB_IO_Map".Reset_Btn THEN
+	            #step := 0;
+	        END_IF;
+	        
+	    ELSE
+	        #step := 0;
+	END_CASE;
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_Sim_Process"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      Enable_Sim : Bool := false;
+      Cycle_Step_Sec : Real := 0.1;
+      Fill_A_Rate : Real := 15.0;
+      Fill_B_Rate : Real := 12.0;
+      Discharge_Rate : Real := 20.0;
+      Heat_Rate : Real := 8.0;
+      Cool_Rate : Real := 2.0;
+      Ambient_Temp : Real := 22.0;
+   END_VAR
+
+
+BEGIN
+	IF NOT #Enable_Sim THEN
+	    RETURN;
+	END_IF;
+	
+	// Seviye simülasyonu (0.0 - 100.0 % arası sınırlandırılmış)
+	IF "DB_IO_Map".Valve_A THEN
+	    "DB_IO_Map".Tank_Level := "DB_IO_Map".Tank_Level + (#Fill_A_Rate * #Cycle_Step_Sec);
+	END_IF;
+	
+	IF "DB_IO_Map".Valve_B THEN
+	    "DB_IO_Map".Tank_Level := "DB_IO_Map".Tank_Level + (#Fill_B_Rate * #Cycle_Step_Sec);
+	END_IF;
+	
+	IF "DB_IO_Map".Discharge_Valve THEN
+	    "DB_IO_Map".Tank_Level := "DB_IO_Map".Tank_Level - (#Discharge_Rate * #Cycle_Step_Sec);
+	END_IF;
+	
+	IF "DB_IO_Map".Tank_Level > 100.0 THEN
+	    "DB_IO_Map".Tank_Level := 100.0;
+	ELSIF "DB_IO_Map".Tank_Level < 0.0 THEN
+	    "DB_IO_Map".Tank_Level := 0.0;
+	END_IF;
+	
+	// Sıcaklık simülasyonu
+	IF "DB_IO_Map".Heater THEN
+	    "DB_IO_Map".Tank_Temp := "DB_IO_Map".Tank_Temp + (#Heat_Rate * #Cycle_Step_Sec);
+	ELSIF "DB_IO_Map".Tank_Temp > #Ambient_Temp THEN
+	    "DB_IO_Map".Tank_Temp := "DB_IO_Map".Tank_Temp - (#Cool_Rate * #Cycle_Step_Sec);
+	    IF "DB_IO_Map".Tank_Temp < #Ambient_Temp THEN
+	        "DB_IO_Map".Tank_Temp := #Ambient_Temp;
+	    END_IF;
+	END_IF;
+END_FUNCTION_BLOCK
+
