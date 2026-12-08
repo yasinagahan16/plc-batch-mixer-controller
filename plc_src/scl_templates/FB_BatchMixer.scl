@@ -1,0 +1,130 @@
+FUNCTION_BLOCK "FB_BatchMixer"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR_INPUT
+      StartRequest : Bool;
+      StopRequest : Bool;
+      ResetRequest : Bool;
+      FaultActive : Bool;
+      PermissivesHealthy : Bool;
+      SetpointsValid : Bool;
+      LevelSensorHealthy : Bool;
+      TempSensorHealthy : Bool;
+      DriveHealthy : Bool;
+      LevelHighHigh : Bool;
+      LevelPct : Real;
+      TemperatureC : Real;
+      DoseATargetPct : Real;
+      BatchTargetPct : Real;
+      TemperatureSetpointC : Real;
+      MixingTime : Time;
+      DischargeTime : Time;
+   END_VAR
+   VAR_OUTPUT
+      ValveAOpenCmd : Bool;
+      ValveBOpenCmd : Bool;
+      AgitatorRunCmd : Bool;
+      HeaterEnableCmd : Bool;
+      DischargeValveOpenCmd : Bool;
+      SequenceState : USInt;
+      BatchActive : Bool;
+   END_VAR
+   VAR
+      MixTimer : TON;
+      DischargeTimer : TON;
+   END_VAR
+   VAR_TEMP
+      StartPermissive : Bool;
+      LocalTrip : Bool;
+   END_VAR
+
+BEGIN
+   // Numeric state values are documented in docs/io_and_alarms.md.
+   #StartPermissive := #PermissivesHealthy
+      AND #LevelSensorHealthy
+      AND #TempSensorHealthy
+      AND #DriveHealthy
+      AND #SetpointsValid
+      AND NOT #LevelHighHigh
+      AND (#DoseATargetPct > 0.0)
+      AND (#BatchTargetPct > #DoseATargetPct)
+      AND (#BatchTargetPct < 100.0);
+
+   #LocalTrip := #StopRequest
+      OR #LevelHighHigh
+      OR NOT #LevelSensorHealthy
+      OR NOT #TempSensorHealthy
+      OR NOT #DriveHealthy
+      OR #FaultActive
+      OR ((#SequenceState <> 0) AND (#SequenceState <> 90) AND NOT #PermissivesHealthy);
+
+   // Fail-safe command defaults: each state explicitly enables only its outputs.
+   #ValveAOpenCmd := FALSE;
+   #ValveBOpenCmd := FALSE;
+   #AgitatorRunCmd := FALSE;
+   #HeaterEnableCmd := FALSE;
+   #DischargeValveOpenCmd := FALSE;
+
+   #MixTimer(IN := (#SequenceState = 30) AND NOT #LocalTrip, PT := #MixingTime);
+   #DischargeTimer(IN := (#SequenceState = 40) AND NOT #LocalTrip, PT := #DischargeTime);
+
+   IF #LocalTrip THEN
+      #SequenceState := 90;
+   ELSE
+      CASE #SequenceState OF
+         0: // IDLE
+            IF #StartRequest AND #StartPermissive THEN
+               #SequenceState := 10;
+            END_IF;
+
+         10: // DOSING_A
+            IF #LevelPct >= #DoseATargetPct THEN
+               #SequenceState := 20;
+            ELSE
+               #ValveAOpenCmd := TRUE;
+            END_IF;
+
+         20: // DOSING_B
+            IF #LevelPct >= #BatchTargetPct THEN
+               #SequenceState := 30;
+            ELSE
+               #ValveBOpenCmd := TRUE;
+            END_IF;
+
+         30: // MIXING_HEATING
+            IF #MixTimer.Q AND (#TemperatureC >= #TemperatureSetpointC) THEN
+               #SequenceState := 40;
+            ELSE
+               #AgitatorRunCmd := TRUE;
+               #HeaterEnableCmd := #TemperatureC < #TemperatureSetpointC;
+            END_IF;
+
+         40: // DISCHARGING; replace timer completion with a validated process criterion as needed.
+            IF #DischargeTimer.Q THEN
+               #SequenceState := 0;
+            ELSE
+               #DischargeValveOpenCmd := TRUE;
+            END_IF;
+
+         90: // FAULT: reset only to IDLE; never resume automatically.
+            IF #ResetRequest AND #PermissivesHealthy AND NOT #FaultActive THEN
+               #SequenceState := 0;
+            END_IF;
+
+         ELSE
+            #SequenceState := 90;
+      END_CASE;
+   END_IF;
+
+   // Prevent one extra scan of an output when a transition or trip occurs.
+   IF (#SequenceState = 90) OR #LocalTrip THEN
+      #ValveAOpenCmd := FALSE;
+      #ValveBOpenCmd := FALSE;
+      #AgitatorRunCmd := FALSE;
+      #HeaterEnableCmd := FALSE;
+      #DischargeValveOpenCmd := FALSE;
+   END_IF;
+
+   #BatchActive := (#SequenceState <> 0) AND (#SequenceState <> 90);
+END_FUNCTION_BLOCK
+

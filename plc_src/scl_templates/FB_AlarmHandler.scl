@@ -1,0 +1,60 @@
+FUNCTION_BLOCK "FB_AlarmHandler"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR_INPUT
+      EStopHealthy : Bool;
+      LevelHighHigh : Bool;
+      OverTemperature : Bool;
+      LevelSensorHealthy : Bool;
+      TempSensorHealthy : Bool;
+      DriveHealthy : Bool;
+      ResetRequest : Bool;
+      PermissivesHealthy : Bool;
+   END_VAR
+   VAR_OUTPUT
+      FaultActive : Bool;
+      FaultCode : UInt;
+   END_VAR
+   VAR
+      FaultLatched : Bool;
+   END_VAR
+   VAR_TEMP
+      AnyTrip : Bool;
+   END_VAR
+
+BEGIN
+   #AnyTrip := NOT #EStopHealthy
+      OR #LevelHighHigh
+      OR #OverTemperature
+      OR NOT #LevelSensorHealthy
+      OR NOT #TempSensorHealthy
+      OR NOT #DriveHealthy;
+
+   IF #AnyTrip THEN
+      #FaultLatched := TRUE;
+   ELSIF #ResetRequest AND #PermissivesHealthy THEN
+      #FaultLatched := FALSE;
+   END_IF;
+
+   #FaultActive := #FaultLatched;
+   #FaultCode := 0;
+
+   // Lowest-numbered active condition is the primary displayed fault.
+   IF NOT #EStopHealthy THEN
+      #FaultCode := 1;
+   ELSIF #LevelHighHigh THEN
+      #FaultCode := 2;
+   ELSIF #OverTemperature THEN
+      #FaultCode := 3;
+   ELSIF NOT #LevelSensorHealthy THEN
+      #FaultCode := 4;
+   ELSIF NOT #TempSensorHealthy THEN
+      #FaultCode := 5;
+   ELSIF NOT #DriveHealthy THEN
+      #FaultCode := 6;
+   ELSIF #FaultLatched THEN
+      // The cause has cleared but reset has not been accepted; retain a generic code.
+      #FaultCode := 99;
+   END_IF;
+END_FUNCTION_BLOCK
+
