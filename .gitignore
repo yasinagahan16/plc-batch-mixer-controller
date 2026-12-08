@@ -1,0 +1,44 @@
+# TIA Portal / Siemens temporary and backup files
+*.bak
+*.tmp
+*.log
+*.xml~
+*.scl~
+*.awl~
+*.db~
+
+# Keep TIA project files, archives, DB exports, and SCL sources eligible for review.
+# Decide intentionally whether large native project archives belong in Git or Releases.
+plc_project/IM/SearchIndex/
+plc_project/Logs/
+plc_project/TMP/
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and OS metadata
+.vscode/
+.idea/
+.DS_Store
+
+# Git
+.git/
+
